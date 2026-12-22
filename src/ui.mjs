@@ -69,7 +69,7 @@ export function applyKey(state, ch, paste = false) {
 }
 
 /**
- * Reads a secret without echoing it. Ctrl+C rejects.
+ * Reads a secret without echoing it. Passwords show one dot per character. Ctrl+C rejects.
  * With `paste: true` whitespace is dropped and Enter only ends the input once nothing more
  * arrives for a moment, so a key that was copied across two lines still comes out in one piece.
  */
@@ -96,8 +96,12 @@ export function askHidden(question, { paste = false } = {}) {
     };
     const state = { buf: '' };
     const onData = (chunk) => {
-      for (const ch of chunk) {
-        const action = applyKey(state, ch, paste);
+      for (const token of tokenize(String(chunk))) {
+        if (token.length > 1 && token[0] === '\x1b') continue; // arrow keys and the like are not part of a secret
+        const before = state.buf.length;
+        const action = applyKey(state, token === '\r\n' ? '\n' : token, paste);
+        if (!paste && action === 'char') process.stdout.write('•');
+        if (!paste && state.buf.length < before) process.stdout.write('\b \b');
         if (action === 'cancel') return finish(reject, new Error('abgebrochen'));
         if (action === 'enter') {
           if (!paste) return finish(resolve, state.buf);
@@ -170,10 +174,11 @@ export function status(label, state, text) {
 }
 
 /**
- * Arrow-key menu. Up/Down move, Enter picks, a typed key picks directly, Esc picks "0".
+ * Arrow-key menu. Up/Down move, Enter picks, a typed key picks directly, Esc picks "0"
+ * unless `esc` is false.
  * Without a terminal it falls back to typing the key. Returns the picked item's key.
  */
-export function selectMenu(items, { initial = 0, width } = {}) {
+export function selectMenu(items, { initial = 0, width, esc = true } = {}) {
   const w = width ?? Math.max(20, Math.min((process.stdout.columns || 80) - 4, 56));
   if (!process.stdin.isTTY) {
     for (const line of renderItems(items, -1, w)) say(line);
@@ -218,7 +223,7 @@ export function selectMenu(items, { initial = 0, width } = {}) {
         else if (key.name === 'down') index = moveIndex(index, 1, items.length);
         else if (key.name === 'enter') return pick(items[index].key, false);
         else if (key.name === 'esc') {
-          if (items.some((i) => i.key === '0')) return pick('0', false);
+          if (esc && items.some((i) => i.key === '0')) return pick('0', false);
         } else if (key.name === 'cancel') {
           restore();
           process.emit('SIGINT');

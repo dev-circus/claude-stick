@@ -12,8 +12,8 @@ The stick is a working copy, never the only original. This repo can rebuild it f
 2. Den Ordner auf einen USB-Stick oder eine externe Platte (exFAT) kopieren.
 3. Starten: `Start-Mac.command` (Mac, beim ersten Mal per Rechtsklick "Öffnen"), `Start-Windows.bat`
    (Windows) oder im Terminal `bash Start-Linux.sh` (Linux).
-4. Beim ersten Start lädt der Stick alles Nötige selbst. Dann ein Passwort festlegen, im Menü
-   "Anmelden" wählen und "Claude starten".
+4. Beim ersten Start lädt der Stick alles Nötige selbst und führt dich durch Passwort und
+   Anmeldung. Danach "Claude starten" wählen.
 
 Die ausführliche Anleitung mit allen Hinweisen: **[ANLEITUNG.md](ANLEITUNG.md)**.
 
@@ -32,8 +32,8 @@ The same stick can then be plugged into another system and sets itself up there 
 
 ## Quick start for developers
 
-1. Build a full stick yourself (needs Node.js 20+ and about 3 GB free). This fetches every
-   system up front, so the stick also works offline for starting and unlocking:
+1. Build a full stick yourself (needs Node.js 20+ and about 4 GB free). This fetches all five
+   systems up front, so the stick also works offline for starting and unlocking:
 
    ```bash
    node tools/build.mjs /Volumes/CLAUDE
@@ -48,8 +48,8 @@ The same stick can then be plugged into another system and sets itself up there 
    | Linux   | `bash /media/$USER/CLAUDE/Start-Linux.sh` (path differs by distro) |
 
 3. First start: choose a vault password (at least 10 characters, it cannot be recovered).
-4. In the menu pick **Anmelden** once. Claude shows a long key, you paste it into the menu, it is
-   stored inside the vault. From then on the vault password is all you need, on every system.
+4. The stick then leads you through the login once. Claude shows a long key, you paste it into
+   the menu, it is stored inside the vault. From then on the vault password is all you need, on every system.
 5. Pick **Claude starten**. Quit with **Beenden** so everything is saved and cleaned up.
 
 The menu works with arrow keys and Enter, or by typing the number. Esc goes back.
@@ -82,8 +82,21 @@ node tools/build.mjs /Volumes/CLAUDE [--platforms darwin-arm64,win32-x64,linux-x
 ```
 
 Systems: `darwin-arm64`, `darwin-x64`, `win32-x64`, `linux-x64`, `linux-arm64`.
-Re-running only fetches what is missing or outdated, and it never touches `vault.enc` or
-`projekte/`. The menu also has an update entry for Claude Code itself.
+Without `--platforms` all five are built. Re-running only fetches what is missing or outdated, and it never touches `vault.enc` or
+`projekte/`.
+
+Updates of Claude Code: at every start the menu looks for a newer version (at most 4 seconds,
+while you type the password) and offers to install it for the system you are on. Offline it just
+starts. **Einstellungen → Nach Updates suchen** updates every system on the stick. The menu,
+Node.js and the browser are refreshed by building again; the menu reminds you after 60 days.
+
+## Moving between computers
+
+Folders on the stick are stored relative to the stick, so the chosen project folder survives a
+new drive letter or mount point. Claude Code files its history under the full folder path, so
+the menu moves the history of stick folders to the current path before it starts Claude.
+History written before this feature is picked up after one start on the computer it was
+written on. Folders outside the stick belong to their computer and are left alone.
 
 ## Security model
 
@@ -92,7 +105,9 @@ Re-running only fetches what is missing or outdated, and it never touches `vault
   detected and nothing is kept. The previous version is kept as `vault.enc.bak`.
 - The password cannot be recovered. Keep it in a password manager.
 - At start the vault is unpacked into a private temp folder on the host computer and removed
-  on exit. Leftovers of a crashed run are removed at the next start.
+  on exit, also when the window is closed. If saving failed (stick pulled, crash), the data
+  stays there and the next start on that computer offers to take it over.
+- The host's `ANTHROPIC_*` and `CLAUDE_*` environment variables are not passed to Claude.
 - Login uses a key from `claude setup-token`, stored only inside the vault and handed to Claude
   through an environment variable. Nothing is written to the host's keychain. If you sign in
   with `/login` inside Claude instead, macOS may keep that login in the host's keychain.

@@ -46,4 +46,5 @@ export async function stageFiles(repo, dest, { nodeVersion }) {
   await put('mcp/package-lock.json', 'mcp/package-lock.json');
   await fsp.mkdir(path.join(dest, 'launcher'), { recursive: true });
   await fsp.writeFile(path.join(dest, 'launcher', 'NODE_VERSION'), `${nodeVersion}\n`);
+  await fsp.writeFile(path.join(dest, 'launcher', 'BUILT_AT'), `${new Date().toISOString()}\n`);
 }

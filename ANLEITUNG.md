@@ -29,12 +29,16 @@ Du bekommst einen Ordner `claude-stick`. Kopiere ihn auf einen USB-Stick oder ei
 Beim ersten Start lädt das Programm alles Nötige selbst. Das sind etwa 400 MB und dauert ein paar Minuten. Danach:
 
 1. Lege ein Passwort fest (mindestens 10 Zeichen). Es lässt sich nicht zurücksetzen. Bewahre es gut auf, am besten in einem Passwortmanager.
-2. Wähle im Menü "Anmelden" und folge den Hinweisen. Das ist nur einmal nötig, der Login wird verschlüsselt auf dem Stick gespeichert.
+2. Danach führt dich der Stick durch die Anmeldung bei Claude. Das ist nur einmal nötig, der Login wird verschlüsselt auf dem Stick gespeichert.
 3. Wähle "Claude starten".
 
 ## Bedienung
 
 Pfeiltasten bewegen die Markierung, Enter bestätigt. Du kannst auch die Zahl tippen. Mit Esc kommst du zurück.
+
+- **Projekt wechseln:** Hier wählst du, in welchem Ordner Claude arbeitet, oder legst ein neues Projekt an. Einen Ordner vom Computer kannst du einfach ins Fenster ziehen.
+- **Einstellungen:** Browser, Anmeldung, Backup, Passwort und Updates.
+- **Updates:** Gibt es eine neue Claude-Version, fragt der Stick beim Start. Bestätige mit Enter.
 
 ## Wichtig
 
