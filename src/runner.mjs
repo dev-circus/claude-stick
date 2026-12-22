@@ -61,8 +61,11 @@ export function mcpConfig({ nodePath, mcpCli, chromiumPath }) {
 }
 
 export function claudeEnv({ base = process.env, dataDir, tokenVars = {} }) {
+  // The host's own Claude settings must not apply: a foreign ANTHROPIC_BASE_URL would
+  // receive the stick's login key.
+  const host = Object.entries(base).filter(([name]) => !/^(anthropic_|claude_|claudecode$)/i.test(name));
   return {
-    ...base,
+    ...Object.fromEntries(host),
     CLAUDE_CONFIG_DIR: dataDir,
     // Updates go through the stick's own update entry, never into the host's user profile.
     DISABLE_AUTOUPDATER: '1',

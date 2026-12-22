@@ -100,7 +100,9 @@ written on. Folders outside the stick belong to their computer and are left alon
   detected and nothing is kept. The previous version is kept as `vault.enc.bak`.
 - The password cannot be recovered. Keep it in a password manager.
 - At start the vault is unpacked into a private temp folder on the host computer and removed
-  on exit. Leftovers of a crashed run are removed at the next start.
+  on exit, also when the window is closed. If saving failed (stick pulled, crash), the data
+  stays there and the next start on that computer offers to take it over.
+- The host's `ANTHROPIC_*` and `CLAUDE_*` environment variables are not passed to Claude.
 - Login uses a key from `claude setup-token`, stored only inside the vault and handed to Claude
   through an environment variable. Nothing is written to the host's keychain. If you sign in
   with `/login` inside Claude instead, macOS may keep that login in the host's keychain.

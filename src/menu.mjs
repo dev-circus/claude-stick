@@ -10,9 +10,11 @@ import { PLATFORMS, detectPlatform, paths } from './config.mjs';
 import { newSession, sealDir, unsealToDir, verifyPassword, wipeDir } from './vault.mjs';
 import { loadSettings, saveSettings, loadToken, saveToken, classifyToken, tokenEnv } from './state.mjs';
 import { backupVault } from './backup.mjs';
+import { TMP_PREFIX, clearBase, findLeftovers, fingerprint, markBase, vaultId } from './recover.mjs';
 import { adoptHistory, fromStored, toStored } from './portable.mjs';
 import { copyrightLine } from './copyright.mjs';
 import { ensureBrowser, ensureClaude } from './setup.mjs';
+import { browserCurrent } from './download.mjs';
 import { runClaude, claudeEnv, prepareBrowser, mcpConfig } from './runner.mjs';
 import { getClaudeRelease, installClaude, installedClaudeVersion } from './download.mjs';
 import { ask, askHidden, bold, clear, confirm, cyan, dim, green, pause, red, say, selectMenu, status, yellow } from './ui.mjs';
@@ -20,7 +22,6 @@ import { ask, askHidden, bold, clear, confirm, cyan, dim, green, pause, red, say
 const ROOT = path.resolve(process.env.STICK_ROOT ?? path.join(import.meta.dirname, '..'));
 const KEY = detectPlatform();
 const P = paths(ROOT, KEY);
-const TMP_PREFIX = 'claude-stick-';
 
 let workDir = null; // temp folder on this computer, wiped at the end
 let dataDir = null; // decrypted vault content (Claude's config folder)
@@ -28,7 +29,10 @@ let session = null;
 let settings = null;
 let token = null;
 let busy = false;
-let closing = false;
+let closing = null; // the one shutdown, shared by everyone who asks for it
+let sealed = false; // the last save is done, the temp folder may be gone
+let running = Promise.resolve(); // Claude, while it runs
+let saving = Promise.resolve();
 let lastMain = 0; // the highlight returns to where you were
 let lastMore = 0;
 const HELP = '↑ ↓ auswählen   Enter bestätigen   oder die Zahl tippen';
@@ -41,33 +45,47 @@ const isDir = (p) => {
   }
 };
 
-const alive = (pid) => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (e) {
-    return e.code === 'EPERM';
-  }
-};
-
-/** Removes decrypted leftovers of an earlier run that crashed. */
-async function sweepStale() {
-  for (const name of await fsp.readdir(os.tmpdir()).catch(() => [])) {
-    if (!name.startsWith(TMP_PREFIX)) continue;
-    const dir = path.join(os.tmpdir(), name);
-    const pid = Number(await fsp.readFile(path.join(dir, 'pid'), 'utf8').catch(() => 0));
-    if (pid && !alive(pid)) {
-      await wipeDir(dir);
-      say(yellow('  Reste eines abgebrochenen Starts wurden aufgeräumt.'));
-    }
-  }
+/** Encrypts the data folder into the vault. One save at a time. */
+function save() {
+  saving = saving.catch(() => {}).then(async () => {
+    if (sealed) return;
+    await sealDir(dataDir, P.vault, session);
+    await markBase(workDir, P.vault);
+  });
+  return saving;
 }
 
-const save = () => sealDir(dataDir, P.vault, session);
+/** Offers to take over data that an earlier run could not save. */
+async function recoverLeftovers(current) {
+  const { id, created } = await vaultId(dataDir);
+  const { own, foreign } = await findLeftovers(os.tmpdir(), id, current);
+  if (created) await save();
+  if (foreign) say(yellow('  Auf diesem Computer liegen ungespeicherte Daten eines anderen Tresors.'));
+  for (const left of own) {
+    say('');
+    say(yellow(`  Ungespeicherte Daten vom ${left.when.toLocaleString('de-DE')} gefunden.`));
+    if (!left.vaultUnchanged) say(yellow('  Achtung: Der Tresor wurde danach geändert. Übernehmen ersetzt ihn.'));
+    if (await confirm('  Übernehmen?', left.vaultUnchanged)) {
+      await wipeDir(dataDir);
+      await fsp.cp(left.dataDir, dataDir, { recursive: true });
+      await save();
+      await clearBase(left.dir);
+      await wipeDir(left.dir);
+      say(green('  Übernommen und gespeichert.'));
+    } else if (await confirm('  Diese Daten endgültig löschen?')) {
+      await clearBase(left.dir);
+      await wipeDir(left.dir);
+    }
+  }
+  if (own.length || foreign) await pause();
+}
 
-async function shutdown() {
-  if (closing) return;
-  closing = true;
+function shutdown() {
+  closing ??= finish();
+  return closing;
+}
+
+async function finish() {
   if (session) {
     say(dim('\n  Speichere und verschlüssele ...'));
     try {
@@ -75,11 +93,15 @@ async function shutdown() {
     } catch (err) {
       say(red(`\n  Speichern fehlgeschlagen: ${err.message}`));
       say(red(`  Deine Daten bleiben unverschlüsselt hier liegen: ${workDir}`));
-      say(red('  Stick wieder einstecken und den Ordner erst nach dem Speichern löschen.'));
+      say(red('  Starte den Stick wieder auf diesem Computer, dann kannst du sie übernehmen.'));
       return;
     }
+    sealed = true;
   }
-  if (workDir) await wipeDir(workDir);
+  if (workDir) {
+    await clearBase(workDir);
+    await wipeDir(workDir);
+  }
   if (session && settings?.backupDir && isDir(path.dirname(settings.backupDir))) {
     try {
       await backupVault(P.vault, settings.backupDir);
@@ -232,7 +254,8 @@ async function login() {
   await fsp.mkdir(dir, { recursive: true });
   busy = true;
   try {
-    await runClaude({ bin: P.claude, args: ['setup-token'], cwd: dir, env: claudeEnv({ dataDir }), copyDir: path.join(workDir, 'bin') });
+    running = runClaude({ bin: P.claude, args: ['setup-token'], cwd: dir, env: claudeEnv({ dataDir }), copyDir: path.join(workDir, 'bin') });
+    await running;
   } catch (err) {
     say(red(`  Konnte Claude nicht starten: ${err.message}`));
   } finally {
@@ -269,6 +292,7 @@ async function startClaude() {
   }
   const args = [];
   if (settings.browser) {
+    if (!browserCurrent(ROOT, KEY)) await ensureBrowser(ROOT, KEY); // declined or offline: the old one still works
     say(dim('  Browser wird vorbereitet (einige Sekunden) ...'));
     const chromium = await prepareBrowser(P.browserArchive, workDir).catch(() => null);
     if (chromium && fs.existsSync(P.mcpCli)) {
@@ -285,12 +309,14 @@ async function startClaude() {
   say(dim('  Claude startet. Mit /exit kommst du zurück ins Menü.\n'));
   busy = true;
   try {
-    await runClaude({ bin: P.claude, args, cwd: dir, env: claudeEnv({ dataDir, tokenVars: tokenEnv(token) }), copyDir: path.join(workDir, 'bin') });
+    running = runClaude({ bin: P.claude, args, cwd: dir, env: claudeEnv({ dataDir, tokenVars: tokenEnv(token) }), copyDir: path.join(workDir, 'bin') });
+    await running;
   } catch (err) {
     say(red(`  Konnte Claude nicht starten: ${err.message}`));
   } finally {
     busy = false;
   }
+  if (closing) return;
   await save().catch((err) => say(red(`  Zwischenspeichern fehlgeschlagen: ${err.message}`)));
   await pause('\n  Zurück zum Menü mit Enter ...');
 }
@@ -443,20 +469,34 @@ async function main() {
     if (busy) return; // Ctrl+C belongs to Claude while it runs
     shutdown().finally(() => process.exit(130));
   });
+  // Closing the window or shutting down must save too. The terminal may be gone by then.
+  process.stdout.on('error', () => {});
+  for (const signal of ['SIGHUP', 'SIGTERM']) {
+    process.on(signal, () => {
+      // Claude gets the same signal, give it a moment to finish its files.
+      const wait = new Promise((resolve) => setTimeout(resolve, 3000).unref());
+      Promise.race([running.catch(() => {}), wait])
+        .then(shutdown)
+        .finally(() => process.exit(0));
+    });
+  }
   banner();
   if (!(await ensureClaude(ROOT, KEY))) await pause();
-  await sweepStale();
   workDir = await fsp.mkdtemp(path.join(os.tmpdir(), TMP_PREFIX));
   await fsp.chmod(workDir, 0o700);
   await fsp.writeFile(path.join(workDir, 'pid'), String(process.pid));
   dataDir = path.join(workDir, 'data');
+  let current = null; // the vault as it was before this run touched it
   try {
+    current = await fingerprint(P.vault).catch(() => null);
     await unlock();
+    if (current) await markBase(workDir, P.vault);
   } catch (err) {
     say(red(`\n  ${err.message}`));
     await wipeDir(workDir);
     process.exit(1);
   }
+  await recoverLeftovers(current);
   settings = await loadSettings(dataDir);
   settings.projectDir = fromStored(ROOT, settings.projectDir);
   token = await loadToken(dataDir);

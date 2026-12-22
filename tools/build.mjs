@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { DEFAULT_PLATFORMS, PLATFORMS } from '../src/config.mjs';
-import { getClaudeRelease, getNodeRelease, installBrowser, installClaude, installMcp, installNode } from '../src/download.mjs';
+import { getClaudeRelease, getNodeRelease, installBrowser, installClaude, installMcp, installNode, mcpCurrent } from '../src/download.mjs';
 import { stageFiles } from './stage.mjs';
 
 const repo = path.resolve(import.meta.dirname, '..');
@@ -62,7 +62,7 @@ console.log('');
 
 if (withBrowser) {
   console.log('Playwright-MCP ...');
-  if (force || !fs.existsSync(path.join(root, 'mcp', 'node_modules'))) await installMcp(root, path.join(repo, 'mcp'));
+  if (force || !mcpCurrent(root, path.join(repo, 'mcp'))) await installMcp(root, path.join(repo, 'mcp'));
   else console.log('  schon vorhanden');
 }
 

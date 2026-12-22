@@ -186,6 +186,32 @@ export async function installNode(root, key, release, { force = false, log = con
 
 // --- Playwright MCP and Chromium ----------------------------------------------------
 
+const readSync = (file) => {
+  try {
+    return fs.readFileSync(file, 'utf8').trim();
+  } catch {
+    return null;
+  }
+};
+const lockHash = (lockDir) => crypto.createHash('sha256').update(readSync(path.join(lockDir, 'package-lock.json')) ?? '').digest('hex');
+const mcpStamp = (root) => path.join(root, 'mcp', 'node_modules', '.lock-hash');
+const browserStamp = (root, key) => `${paths(root, key).browserArchive}.version`;
+const playwrightVersion = (root) => {
+  const pkg = readSync(path.join(root, 'mcp', 'node_modules', 'playwright-core', 'package.json'));
+  return pkg ? JSON.parse(pkg).version : null;
+};
+
+/** True if the installed browser tool matches the lockfile in lockDir. */
+export function mcpCurrent(root, lockDir) {
+  return readSync(mcpStamp(root)) === lockHash(lockDir);
+}
+
+/** True if the stored Chromium belongs to the installed browser tool. */
+export function browserCurrent(root, key) {
+  const version = playwrightVersion(root);
+  return fs.existsSync(paths(root, key).browserArchive) && version !== null && readSync(browserStamp(root, key)) === version;
+}
+
 /**
  * Installs the pinned browser tool into root/mcp without npm: every package listed in
  * lockDir/package-lock.json is downloaded from the registry, checked against the lockfile's
@@ -218,6 +244,7 @@ export async function installMcp(root, lockDir, { log = console.log, allowedHost
     if (path.resolve(lockDir) !== path.resolve(dest)) {
       for (const f of ['package.json', 'package-lock.json']) await fsp.copyFile(path.join(lockDir, f), path.join(dest, f));
     }
+    await fsp.writeFile(mcpStamp(root), `${lockHash(lockDir)}\n`);
     log('  Playwright-MCP: fertig, Prüfsummen stimmen');
   } finally {
     await fsp.rm(work, { recursive: true, force: true });
@@ -232,8 +259,8 @@ export async function installMcp(root, lockDir, { log = console.log, allowedHost
 export async function installBrowser(root, key, { force = false, log = console.log } = {}) {
   const p = PLATFORMS[key];
   const target = paths(root, key);
-  if (!force && fs.existsSync(target.browserArchive)) {
-    log(`  Browser (${p.label}): schon vorhanden`);
+  if (!force && browserCurrent(root, key)) {
+    log(`  Browser (${p.label}): schon aktuell`);
     return false;
   }
   const work = await fsp.mkdtemp(path.join(os.tmpdir(), 'stick-browser-'));
@@ -248,6 +275,7 @@ export async function installBrowser(root, key, { force = false, log = console.l
     const tmpOut = `${target.browserArchive}.part`;
     await run('tar', ['-czf', tmpOut, '-C', browsers, '.'], { env: { ...process.env, COPYFILE_DISABLE: '1' } });
     await fsp.rename(tmpOut, target.browserArchive);
+    await fsp.writeFile(browserStamp(root, key), `${playwrightVersion(root)}\n`);
     log(`  Browser (${p.label}): fertig`);
     return true;
   } finally {
