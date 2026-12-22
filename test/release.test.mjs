@@ -25,6 +25,8 @@ test('the download folder holds exactly the files a first start needs', async ()
     'LICENSE',
     'launcher/menu.mjs',
     'launcher/setup.mjs',
+    'launcher/update.mjs',
+    'launcher/BUILT_AT',
     'launcher/copyright.mjs',
     'launcher/get-node.ps1',
     'mcp/package.json',

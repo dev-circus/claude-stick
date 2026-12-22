@@ -20,8 +20,8 @@ export async function ensureClaude(root, key) {
     return true;
   } catch (err) {
     say(red(`\n  Das Laden hat nicht geklappt: ${err.message}`));
-    say(red('  Ist der Computer online? Du kannst es später im Menü unter'));
-    say(red('  "Mehr" erneut versuchen.'));
+    say(red('  Ist der Computer online? Wähle später einfach "Claude starten",'));
+    say(red('  dann wird es noch einmal versucht.'));
     return false;
   }
 }

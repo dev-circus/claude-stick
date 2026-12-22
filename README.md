@@ -12,8 +12,8 @@ The stick is a working copy, never the only original. This repo can rebuild it f
 2. Den Ordner auf einen USB-Stick oder eine externe Platte (exFAT) kopieren.
 3. Starten: `Start-Mac.command` (Mac, beim ersten Mal per Rechtsklick "Öffnen"), `Start-Windows.bat`
    (Windows) oder im Terminal `bash Start-Linux.sh` (Linux).
-4. Beim ersten Start lädt der Stick alles Nötige selbst. Dann ein Passwort festlegen, im Menü
-   "Anmelden" wählen und "Claude starten".
+4. Beim ersten Start lädt der Stick alles Nötige selbst und führt dich durch Passwort und
+   Anmeldung. Danach "Claude starten" wählen.
 
 Die ausführliche Anleitung mit allen Hinweisen: **[ANLEITUNG.md](ANLEITUNG.md)**.
 
@@ -48,8 +48,8 @@ The same stick can then be plugged into another system and sets itself up there 
    | Linux   | `bash /media/$USER/CLAUDE/Start-Linux.sh` (path differs by distro) |
 
 3. First start: choose a vault password (at least 10 characters, it cannot be recovered).
-4. In the menu pick **Anmelden** once. Claude shows a long key, you paste it into the menu, it is
-   stored inside the vault. From then on the vault password is all you need, on every system.
+4. The stick then leads you through the login once. Claude shows a long key, you paste it into
+   the menu, it is stored inside the vault. From then on the vault password is all you need, on every system.
 5. Pick **Claude starten**. Quit with **Beenden** so everything is saved and cleaned up.
 
 The menu works with arrow keys and Enter, or by typing the number. Esc goes back.
@@ -83,7 +83,12 @@ node tools/build.mjs /Volumes/CLAUDE [--platforms darwin-arm64,win32-x64,linux-x
 
 Systems: `darwin-arm64`, `darwin-x64`, `win32-x64`, `linux-x64`, `linux-arm64`.
 Without `--platforms` all five are built. Re-running only fetches what is missing or outdated, and it never touches `vault.enc` or
-`projekte/`. The menu also has an update entry for Claude Code itself.
+`projekte/`.
+
+Updates of Claude Code: at every start the menu looks for a newer version (at most 4 seconds,
+while you type the password) and offers to install it for the system you are on. Offline it just
+starts. **Einstellungen → Nach Updates suchen** updates every system on the stick. The menu,
+Node.js and the browser are refreshed by building again; the menu reminds you after 60 days.
 
 ## Moving between computers
 

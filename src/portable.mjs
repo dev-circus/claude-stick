@@ -4,6 +4,7 @@
 
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 
 const STICK = 'stick:';
@@ -78,4 +79,22 @@ export async function adoptHistory(dataDir, root, cwd) {
   map[rel] = current;
   await fsp.mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
   await fsp.writeFile(file, JSON.stringify(map, null, 2), { mode: 0o600 });
+}
+
+/** Cleans a typed, pasted or dragged-in path: quotes, "~" and the "\\ " a Mac or Linux terminal adds. */
+export function cleanPath(text, { platform = process.platform, home = os.homedir() } = {}) {
+  let p = text.trim();
+  const quoted = /^(["'])(.*)\1$/.exec(p);
+  if (quoted) p = quoted[2];
+  else if (platform !== 'win32') p = p.replace(/\\(.)/g, '$1');
+  if (p === '~' || /^~[\\/]/.test(p)) p = path.join(home, p.slice(1));
+  return p;
+}
+
+/** Short, readable name of a folder for the menu. */
+export function folderLabel(root, dir, home = os.homedir()) {
+  const rel = stickRelative(root, dir);
+  if (rel === 'projekte') return 'Allgemein (auf dem Stick)';
+  if (rel !== null) return `${rel.replace(/^projekte\//, '')} (auf dem Stick)`;
+  return dir.startsWith(home + path.sep) ? `~${dir.slice(home.length)}` : dir;
 }
