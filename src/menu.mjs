@@ -10,6 +10,7 @@ import { PLATFORMS, detectPlatform, paths } from './config.mjs';
 import { newSession, sealDir, unsealToDir, verifyPassword, wipeDir } from './vault.mjs';
 import { loadSettings, saveSettings, loadToken, saveToken, classifyToken, tokenEnv } from './state.mjs';
 import { backupVault } from './backup.mjs';
+import { adoptHistory, fromStored, toStored } from './portable.mjs';
 import { copyrightLine } from './copyright.mjs';
 import { ensureBrowser, ensureClaude } from './setup.mjs';
 import { runClaude, claudeEnv, prepareBrowser, mcpConfig } from './runner.mjs';
@@ -158,7 +159,7 @@ function projectDir() {
 }
 
 async function persist() {
-  await saveSettings(dataDir, settings);
+  await saveSettings(dataDir, { ...settings, projectDir: toStored(ROOT, settings.projectDir) });
   await save();
 }
 
@@ -280,6 +281,7 @@ async function startClaude() {
   }
   const dir = projectDir();
   await fsp.mkdir(dir, { recursive: true });
+  await adoptHistory(dataDir, ROOT, dir).catch((err) => say(yellow(`  Verlauf nicht übernommen: ${err.message}`)));
   say(dim('  Claude startet. Mit /exit kommst du zurück ins Menü.\n'));
   busy = true;
   try {
@@ -456,6 +458,7 @@ async function main() {
     process.exit(1);
   }
   settings = await loadSettings(dataDir);
+  settings.projectDir = fromStored(ROOT, settings.projectDir);
   token = await loadToken(dataDir);
   try {
     await mainMenu();

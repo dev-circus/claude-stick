@@ -39,8 +39,8 @@ const force = flag('--force');
 const withBrowser = !flag('--no-browser');
 
 const free = (await fsp.statfs(root)).bavail * (await fsp.statfs(root)).bsize;
-if (free < 3 * 1024 ** 3) {
-  console.error(`Zu wenig Platz auf ${root}: ${(free / 1024 ** 3).toFixed(1)} GB frei, mindestens 3 GB nötig.`);
+if (free < 4 * 1024 ** 3) {
+  console.error(`Zu wenig Platz auf ${root}: ${(free / 1024 ** 3).toFixed(1)} GB frei, mindestens 4 GB nötig.`);
   process.exit(1);
 }
 

@@ -10,7 +10,7 @@ export const PLATFORMS = {
   'linux-arm64': { label: 'Linux (ARM)', claude: 'linux-arm64', node: 'linux-arm64', nodeExt: 'tar.xz', pw: 'ubuntu24.04-arm64', exe: '' },
 };
 
-export const DEFAULT_PLATFORMS = ['darwin-arm64', 'win32-x64', 'linux-x64'];
+export const DEFAULT_PLATFORMS = Object.keys(PLATFORMS);
 
 export const CLAUDE_BASE = 'https://downloads.claude.ai/claude-code-releases';
 export const NODE_BASE = 'https://nodejs.org/dist';

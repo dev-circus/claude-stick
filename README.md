@@ -32,8 +32,8 @@ The same stick can then be plugged into another system and sets itself up there 
 
 ## Quick start for developers
 
-1. Build a full stick yourself (needs Node.js 20+ and about 3 GB free). This fetches every
-   system up front, so the stick also works offline for starting and unlocking:
+1. Build a full stick yourself (needs Node.js 20+ and about 4 GB free). This fetches all five
+   systems up front, so the stick also works offline for starting and unlocking:
 
    ```bash
    node tools/build.mjs /Volumes/CLAUDE
@@ -82,8 +82,16 @@ node tools/build.mjs /Volumes/CLAUDE [--platforms darwin-arm64,win32-x64,linux-x
 ```
 
 Systems: `darwin-arm64`, `darwin-x64`, `win32-x64`, `linux-x64`, `linux-arm64`.
-Re-running only fetches what is missing or outdated, and it never touches `vault.enc` or
+Without `--platforms` all five are built. Re-running only fetches what is missing or outdated, and it never touches `vault.enc` or
 `projekte/`. The menu also has an update entry for Claude Code itself.
+
+## Moving between computers
+
+Folders on the stick are stored relative to the stick, so the chosen project folder survives a
+new drive letter or mount point. Claude Code files its history under the full folder path, so
+the menu moves the history of stick folders to the current path before it starts Claude.
+History written before this feature is picked up after one start on the computer it was
+written on. Folders outside the stick belong to their computer and are left alone.
 
 ## Security model
 
