@@ -6,7 +6,7 @@ import test from 'node:test';
 import { adoptHistory, fromStored, historyName, toStored } from '../src/portable.mjs';
 
 function tmp(t) {
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'portable-')));
+  const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'portable-')));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
